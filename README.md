@@ -15,9 +15,6 @@
 
 **Turn raw distress calls into structured incident tickets in seconds.**  
 AI triage · Live tactical map · Real-time analytics · Vite React SPA
-
-Built for [NextGenHacks 2026](https://nextgenhacks.devpost.com)
-
 </div>
 
 ---
@@ -123,8 +120,3 @@ npm run preview
 
 Distributed under the MIT License.
 
----
-
-<div align="center">
-  <sub>Built with ❤️ for NextGenHacks 2026</sub>
-</div>

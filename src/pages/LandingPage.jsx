@@ -168,9 +168,6 @@ export default function LandingPage() {
       <main className="max-w-7xl mx-auto px-6 pt-6 md:pt-10 pb-16 relative z-10 reveal">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-center">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-panel text-[10px] font-mono text-primary mb-5 uppercase tracking-widest">
-              <i className="fa-solid fa-trophy"></i> Built for NextGenHacks 2026
-            </div>
 
             <h1 className="text-3xl md:text-5xl font-bold tracking-tighter text-white mb-5 leading-[1.15] mt-2">
               Every second counts.<br />
@@ -465,10 +462,7 @@ export default function LandingPage() {
             <a href="https://github.com/immanuel-thomas-j/CrisisGrid" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors flex items-center gap-1.5">
               <i className="fa-brands fa-github"></i> View Source
             </a>
-            <span className="hidden sm:inline w-px h-3 bg-white/10"></span>
-            <span className="flex items-center gap-1.5">
-              <i className="fa-solid fa-trophy text-primary"></i> Built for NextGenHacks 2026
-            </span>
+
           </div>
           <div className="font-mono text-[9px] text-gray-600 tracking-widest uppercase">Secure System Active</div>
         </div>
