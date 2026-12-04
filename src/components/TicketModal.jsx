@@ -1,7 +1,17 @@
 import React from 'react';
 
-export default function TicketModal({ ticket, isOpen, onClose }) {
+export default function TicketModal({
+  ticket,
+  isOpen,
+  onClose,
+  resources = [],
+  onAssignResource,
+  onReleaseResource,
+}) {
   if (!isOpen || !ticket) return null;
+
+  const assignedResources = resources.filter((r) => r.assigned_ticket_id === ticket.id);
+  const availableResources = resources.filter((r) => r.status === 'available');
 
   let headerTheme = 'bg-gray-50 border-gray-100 text-gray-700';
   let badgeTheme = 'bg-white border-gray-200 text-gray-600';
@@ -82,16 +92,75 @@ export default function TicketModal({ ticket, isOpen, onClose }) {
             </div>
           </div>
 
-          <div className="border-t border-gray-100 pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="border-t border-gray-100 pt-5 flex flex-col gap-4">
             <div>
               <p className="text-[10px] font-bold text-blue-500 uppercase tracking-widest mb-2">Recommended Asset</p>
               <div className="flex items-center gap-3 bg-blue-50 border border-blue-100 p-3 rounded-xl inline-flex w-full sm:w-auto">
                 <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center shrink-0">
-                  <i class="fa-solid fa-truck-medical text-white text-xs"></i>
+                  <i className="fa-solid fa-truck-medical text-white text-xs"></i>
                 </div>
                 <p className="font-bold text-blue-900 text-sm truncate">{ticket.asset || "TBD"}</p>
               </div>
             </div>
+
+            {onAssignResource && ticket.status !== 'resolved' && (
+              <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">
+                    Assigned EOC Resources ({assignedResources.length})
+                  </p>
+                </div>
+
+                {assignedResources.length > 0 && (
+                  <div className="space-y-2">
+                    {assignedResources.map((res) => (
+                      <div
+                        key={res.id}
+                        className="flex items-center justify-between bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-mono font-bold text-gray-800 mr-2">
+                            {res.callsign || res.type}
+                          </span>
+                          <span className="font-semibold text-gray-600 truncate">{res.name}</span>
+                        </div>
+                        {onReleaseResource && (
+                          <button
+                            onClick={() => onReleaseResource(res.id)}
+                            className="text-[10px] font-bold text-red-600 hover:text-red-700 ml-2 shrink-0"
+                          >
+                            Release
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {availableResources.length > 0 ? (
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) onAssignResource(e.target.value, ticket.id);
+                    }}
+                    className="w-full text-xs font-semibold bg-white hover:bg-gray-50 text-gray-800 border border-gray-200 rounded-xl px-3.5 py-2.5 cursor-pointer focus:outline-none focus:border-[#0F1C23] transition-colors"
+                  >
+                    <option value="" disabled className="text-gray-400 bg-white">
+                      + Assign available unit to this incident...
+                    </option>
+                    {availableResources.map((res) => (
+                      <option key={res.id} value={res.id} className="text-gray-900 bg-white">
+                        {res.callsign ? `[${res.callsign}] ` : ''}{res.name} ({res.type})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-[11px] text-gray-400 font-mono">
+                    No available units left to assign.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

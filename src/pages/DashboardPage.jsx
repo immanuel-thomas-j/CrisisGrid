@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../utils/supabaseClient';
-import { getGroqApiKey } from '../utils/getGroqKey';
+import { callGroqChat } from '../utils/groqChat';
+import {
+  fetchResources,
+  updateResource,
+  releaseResourcesForTicket,
+} from '../utils/resourceService';
 import Sidebar from '../components/Sidebar';
 import MobileNav from '../components/MobileNav';
 import TicketCard from '../components/TicketCard';
@@ -12,6 +17,7 @@ import LiveMap from '../components/LiveMap';
 export default function DashboardPage() {
   const { user } = useAuth();
   const [tickets, setTickets] = useState([]);
+  const [resources, setResources] = useState([]);
   const [toasts, setToasts] = useState([]);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
@@ -55,12 +61,16 @@ export default function DashboardPage() {
   // Load grid data
   const loadGridData = useCallback(async () => {
     try {
-      const { data, error } = await supabase
-        .from('tickets')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const [{ data, error }, resResult] = await Promise.all([
+        supabase
+          .from('tickets')
+          .select('*')
+          .order('created_at', { ascending: false }),
+        fetchResources().catch(() => ({ resources: [] })),
+      ]);
       if (error) throw error;
       setTickets(data || []);
+      setResources(resResult.resources || []);
     } catch (err) {
       console.error("Error loading tickets:", err.message);
     }
@@ -98,9 +108,39 @@ export default function DashboardPage() {
         .update({ status: newStatus })
         .eq('id', ticketId);
       if (error) throw error;
+      if (newStatus === 'resolved') {
+        await releaseResourcesForTicket(ticketId).catch(() => {});
+      }
       loadGridData();
     } catch (err) {
       console.error("Error updating ticket status:", err.message);
+    }
+  };
+
+  const handleAssignResource = async (resourceId, ticketId) => {
+    try {
+      const { resource } = await updateResource(resourceId, {
+        status: 'deployed',
+        assigned_ticket_id: ticketId,
+      });
+      if (resource) {
+        showToast(`🚑 Assigned ${resource.callsign || resource.name} to incident`);
+      }
+      loadGridData();
+    } catch (err) {
+      console.error('Error assigning resource:', err.message);
+    }
+  };
+
+  const handleReleaseResource = async (resourceId) => {
+    try {
+      await updateResource(resourceId, {
+        status: 'available',
+        assigned_ticket_id: null,
+      });
+      loadGridData();
+    } catch (err) {
+      console.error('Error releasing resource:', err.message);
     }
   };
 
@@ -128,34 +168,19 @@ export default function DashboardPage() {
       "You are an AI Incident Commander running a crisis grid. Read the provided list of active emergencies. Write a brief, tactical Situation Report (SitRep) in a single paragraph. State the total number of active incidents, highlight the most critical priorities (Level 1s), identify imminent risks, and suggest a tactical directive (e.g. 'Recommend redirecting assets...'). Tone should be highly professional, military/tactical, and extremely concise. Do not use markdown, just plain text.";
 
     try {
-      const apiKey = await getGroqApiKey();
-      if (!apiKey) {
-        setSitRepContent('GROQ API key not loaded. Please ensure VITE_GROQ_API_KEY is configured.');
-        setIsSitRepLoading(false);
-        return;
-      }
-
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'llama-3.1-8b-instant',
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: `ACTIVE TICKETS:\n${promptData}` },
-          ],
-        }),
+      const { content } = await callGroqChat({
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: `ACTIVE TICKETS:\n${promptData}` },
+        ],
       });
-
-      if (!response.ok) throw new Error('SitRep Generation Failed');
-      const resData = await response.json();
-      const text = resData.choices[0].message.content;
-      setSitRepContent(text);
+      setSitRepContent(content);
     } catch (err) {
-      setSitRepContent('Error generating SitRep: Communication Uplink Failed.');
+      if (err.message === 'MISSING_API_KEY') {
+        setSitRepContent('GROQ API key not loaded. Please ensure VITE_GROQ_API_KEY is configured.');
+      } else {
+        setSitRepContent('Error generating SitRep: Communication Uplink Failed.');
+      }
     } finally {
       setIsSitRepLoading(false);
     }
@@ -276,86 +301,67 @@ export default function DashboardPage() {
           </div>
 
           {/* Kanban Columns */}
-          <div className="flex flex-nowrap lg:grid lg:grid-cols-4 gap-4 md:gap-6 overflow-x-auto lg:overflow-x-visible pb-4 snap-x snap-mandatory flex-1 scrollbar-hide min-h-[65vh] lg:min-h-0">
-            {/* Pending Column */}
-            <div className="flex flex-col gap-3 md:gap-4 min-w-[85vw] sm:min-w-[300px] lg:min-w-0 snap-center h-full">
-              <div className="flex items-center gap-2 pb-1 md:pb-2 shrink-0">
-                <div className="w-2.5 h-2.5 bg-red-500 rounded-full"></div>
-                <h3 className="text-[10px] md:text-xs font-bold text-gray-900 uppercase tracking-widest">
-                  Pending ({pendingTickets.length})
-                </h3>
+          <div className="flex flex-nowrap lg:grid lg:grid-cols-4 gap-4 md:gap-5 overflow-x-auto lg:overflow-x-visible pb-4 snap-x snap-mandatory scrollbar-hide items-stretch">
+            {[
+              {
+                key: 'pending',
+                title: 'Pending',
+                dotClass: 'bg-red-500',
+                emptyText: 'No pending incidents',
+                items: pendingTickets,
+              },
+              {
+                key: 'en_route',
+                title: 'En Route',
+                dotClass: 'bg-orange-400',
+                emptyText: 'No units en route',
+                items: enRouteTickets,
+              },
+              {
+                key: 'on_scene',
+                title: 'On Scene',
+                dotClass: 'bg-blue-500',
+                emptyText: 'No units on scene',
+                items: onSceneTickets,
+              },
+              {
+                key: 'resolved',
+                title: 'Resolved',
+                dotClass: 'bg-emerald-500',
+                emptyText: 'No resolved incidents',
+                items: resolvedTickets,
+              },
+            ].map((col) => (
+              <div
+                key={col.key}
+                className="flex flex-col gap-3 min-w-[85vw] sm:min-w-[300px] lg:min-w-0 snap-center bg-white/80 border border-gray-200/70 rounded-2xl p-3 md:p-4 min-h-[260px]"
+              >
+                <div className="flex items-center justify-between pb-2 border-b border-gray-100 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <div className={`w-2.5 h-2.5 ${col.dotClass} rounded-full`}></div>
+                    <h3 className="text-[10px] md:text-xs font-bold text-gray-900 uppercase tracking-widest">
+                      {col.title} ({col.items.length})
+                    </h3>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-3 flex-1">
+                  {col.items.length === 0 ? (
+                    <div className="flex-1 flex items-center justify-center border border-dashed border-gray-200 rounded-xl p-6 text-center">
+                      <p className="text-xs font-mono text-gray-400">{col.emptyText}</p>
+                    </div>
+                  ) : (
+                    col.items.map((ticket) => (
+                      <TicketCard
+                        key={ticket.id}
+                        ticket={ticket}
+                        onOpenModal={handleOpenTicketModal}
+                        onUpdateStatus={updateTicketStatus}
+                      />
+                    ))
+                  )}
+                </div>
               </div>
-              <div className="flex flex-col gap-3 md:gap-4 overflow-y-auto pb-4 scrollbar-hide flex-1 pr-1 md:pr-2">
-                {pendingTickets.map((ticket) => (
-                  <TicketCard
-                    key={ticket.id}
-                    ticket={ticket}
-                    onOpenModal={handleOpenTicketModal}
-                    onUpdateStatus={updateTicketStatus}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* En Route Column */}
-            <div className="flex flex-col gap-3 md:gap-4 min-w-[85vw] sm:min-w-[300px] lg:min-w-0 snap-center h-full">
-              <div className="flex items-center gap-2 pb-1 md:pb-2 shrink-0">
-                <div className="w-2.5 h-2.5 bg-orange-400 rounded-full"></div>
-                <h3 className="text-[10px] md:text-xs font-bold text-gray-900 uppercase tracking-widest">
-                  En Route ({enRouteTickets.length})
-                </h3>
-              </div>
-              <div className="flex flex-col gap-3 md:gap-4 overflow-y-auto pb-4 scrollbar-hide flex-1 pr-1 md:pr-2">
-                {enRouteTickets.map((ticket) => (
-                  <TicketCard
-                    key={ticket.id}
-                    ticket={ticket}
-                    onOpenModal={handleOpenTicketModal}
-                    onUpdateStatus={updateTicketStatus}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* On Scene Column */}
-            <div className="flex flex-col gap-3 md:gap-4 min-w-[85vw] sm:min-w-[300px] lg:min-w-0 snap-center h-full">
-              <div className="flex items-center gap-2 pb-1 md:pb-2 shrink-0">
-                <div className="w-2.5 h-2.5 bg-blue-500 rounded-full"></div>
-                <h3 className="text-[10px] md:text-xs font-bold text-gray-900 uppercase tracking-widest">
-                  On Scene ({onSceneTickets.length})
-                </h3>
-              </div>
-              <div className="flex flex-col gap-3 md:gap-4 overflow-y-auto pb-4 scrollbar-hide flex-1 pr-1 md:pr-2">
-                {onSceneTickets.map((ticket) => (
-                  <TicketCard
-                    key={ticket.id}
-                    ticket={ticket}
-                    onOpenModal={handleOpenTicketModal}
-                    onUpdateStatus={updateTicketStatus}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* Resolved Column */}
-            <div className="flex flex-col gap-3 md:gap-4 min-w-[85vw] sm:min-w-[300px] lg:min-w-0 snap-center h-full">
-              <div className="flex items-center gap-2 pb-1 md:pb-2 shrink-0">
-                <div className="w-2.5 h-2.5 bg-gray-300 rounded-full"></div>
-                <h3 className="text-[10px] md:text-xs font-bold text-gray-500 uppercase tracking-widest">
-                  Resolved ({resolvedTickets.length})
-                </h3>
-              </div>
-              <div className="flex flex-col gap-3 md:gap-4 overflow-y-auto pb-4 scrollbar-hide flex-1 pr-1 md:pr-2">
-                {resolvedTickets.map((ticket) => (
-                  <TicketCard
-                    key={ticket.id}
-                    ticket={ticket}
-                    onOpenModal={handleOpenTicketModal}
-                    onUpdateStatus={updateTicketStatus}
-                  />
-                ))}
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </main>
@@ -368,6 +374,9 @@ export default function DashboardPage() {
         ticket={selectedTicket}
         isOpen={isTicketModalOpen}
         onClose={handleCloseTicketModal}
+        resources={resources}
+        onAssignResource={handleAssignResource}
+        onReleaseResource={handleReleaseResource}
       />
 
       {/* SitRep Modal */}

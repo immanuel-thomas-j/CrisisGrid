@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../utils/supabaseClient';
 
 export default function AuthModal({ isOpen, onClose }) {
+  const { loginAsDemo } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [visible, setVisible] = useState(false);
@@ -81,6 +82,24 @@ export default function AuthModal({ isOpen, onClose }) {
             </>
           )}
         </button>
+
+        <div className="flex items-center gap-3 my-4">
+          <div className="h-px flex-1 bg-white/10"></div>
+          <span className="text-[10px] font-mono text-gray-500 tracking-widest uppercase">or</span>
+          <div className="h-px flex-1 bg-white/10"></div>
+        </div>
+
+        <button
+          onClick={loginAsDemo}
+          disabled={loading}
+          className="w-full bg-primary/15 text-primary border border-primary/40 py-3.5 rounded-full text-sm font-bold transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-primary/25 hover:shadow-[0_8px_20px_rgba(163,230,53,0.18)] flex justify-center items-center gap-2.5 disabled:opacity-50"
+        >
+          <i className="fa-solid fa-bolt text-sm"></i>
+          <span>Demo Operator Login</span>
+        </button>
+        <p className="text-[10px] text-gray-400 font-mono text-center mt-2">
+          Instant access for hackathon judges &amp; testing
+        </p>
 
         {error && (
           <div className="text-alert text-xs font-mono bg-alert/10 border border-alert/20 p-3 rounded-xl mt-4 text-center">

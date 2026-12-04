@@ -5,7 +5,7 @@ import { supabase } from '../utils/supabaseClient';
 import AuthModal from '../components/AuthModal';
 
 export default function LandingPage() {
-  const { user, logOut, isAuthModalOpen, openAuthModal, closeAuthModal } = useAuth();
+  const { user, logOut, loginAsDemo, isAuthModalOpen, openAuthModal, closeAuthModal } = useAuth();
   const navigate = useNavigate();
   const [stats, setStats] = useState({ total: 0, resolved: 0, critical: 0 });
   const [tickerTickets, setTickerTickets] = useState([]);
@@ -215,14 +215,22 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={handleActionClick}
                 className="bg-white text-slate-900 px-6 py-3 rounded-full text-sm font-bold text-center transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_8px_20px_rgba(255,255,255,0.15)] flex justify-center items-center gap-2 w-max"
               >
-                {user ? 'Open Operations Center' : 'Open Operations Center'}{' '}
+                Open Operations Center{' '}
                 <i className="fa-solid fa-arrow-right"></i>
               </button>
+              {!user && (
+                <button
+                  onClick={loginAsDemo}
+                  className="bg-primary/15 text-primary border border-primary/40 px-6 py-3 rounded-full text-sm font-bold text-center transition-all duration-300 ease-out hover:-translate-y-1 hover:bg-primary/25 hover:shadow-[0_8px_20px_rgba(163,230,53,0.2)] flex justify-center items-center gap-2 w-max"
+                >
+                  <i className="fa-solid fa-bolt"></i> Try Live Demo
+                </button>
+              )}
               <a
                 href="#how-it-works"
                 className="px-6 py-3 rounded-full text-sm font-bold text-center border border-white/15 text-gray-300 hover:text-white hover:border-white/30 transition-colors flex justify-center items-center gap-2 w-max"
@@ -253,7 +261,7 @@ export default function LandingPage() {
             </svg>
             <div className="absolute bottom-4 right-0 bg-slate-800 border border-slate-700 p-4 rounded-2xl w-64 float-fast shadow-2xl z-20">
               <div className="flex justify-between items-center mb-3 pb-2 border-b border-slate-700">
-                <span class="text-[9px] font-bold text-primary uppercase tracking-widest">Rescue Ticket</span>
+                <span className="text-[9px] font-bold text-primary uppercase tracking-widest">Rescue Ticket</span>
                 <span className="text-alert text-[10px]">
                   <i className="fa-solid fa-triangle-exclamation"></i> L1
                 </span>

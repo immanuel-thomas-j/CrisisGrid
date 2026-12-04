@@ -54,6 +54,11 @@ export default function Sidebar({ onPurge }) {
             <i className="fa-solid fa-microchip"></i> AI Triage
           </span>
         </Link>
+        <Link to="/resources" className={getLinkClass('/resources')}>
+          <span className="flex items-center gap-2">
+            <i className="fa-solid fa-truck-medical"></i> Resources
+          </span>
+        </Link>
         <Link to="/analytics" className={getLinkClass('/analytics')}>
           <span className="flex items-center gap-2">
             <i className="fa-solid fa-chart-pie"></i> Analytics
@@ -85,9 +90,16 @@ export default function Sidebar({ onPurge }) {
           <p id="user-name" className="text-xs font-bold text-white truncate">
             {userName}
           </p>
-          <p className="text-[10px] text-gray-400 group-hover:text-red-400 transition-colors flex items-center gap-1">
-            <i className="fa-solid fa-power-off"></i> Disconnect
-          </p>
+          <div className="flex items-center justify-between gap-1 mt-0.5">
+            <p className="text-[10px] text-gray-400 group-hover:text-red-400 transition-colors flex items-center gap-1">
+              <i className="fa-solid fa-power-off"></i> Disconnect
+            </p>
+            {user?.id === 'demo-operator-001' && (
+              <span className="text-[8px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-[#A3E635]/20 text-[#A3E635] border border-[#A3E635]/30 shrink-0">
+                DEMO
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </aside>

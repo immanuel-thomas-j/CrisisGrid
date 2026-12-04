@@ -23,6 +23,10 @@ export default function MobileNav() {
         <i className="fa-solid fa-microchip text-lg"></i>
         <span className="text-[9px] font-bold uppercase tracking-wider">Triage</span>
       </Link>
+      <Link to="/resources" className={getLinkClass('/resources')}>
+        <i className="fa-solid fa-truck-medical text-lg"></i>
+        <span className="text-[9px] font-bold uppercase tracking-wider">Fleet</span>
+      </Link>
       <Link to="/analytics" className={getLinkClass('/analytics')}>
         <i className="fa-solid fa-chart-pie text-lg"></i>
         <span className="text-[9px] font-bold uppercase tracking-wider">Stats</span>

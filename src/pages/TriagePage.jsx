@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../utils/supabaseClient';
-import { getGroqApiKey } from '../utils/getGroqKey';
+import { callGroqChat } from '../utils/groqChat';
 import useSpeechToText from '../hooks/useSpeechToText';
 import Sidebar from '../components/Sidebar';
 import MobileNav from '../components/MobileNav';
@@ -86,33 +86,14 @@ export default function TriagePage() {
     Keys required: { 'location': 'string', 'lat': number, 'lng': number, 'subjects': 'string', 'notes': 'string', 'threat': 'string', 'asset': 'string', 'eta': 'string (e.g. 4m)', 'level': 'number 1-3 (1 is highest)', 'title': 'string' }`;
 
     try {
-      const apiKey = await getGroqApiKey();
-      if (!apiKey) {
-        setStatusState('empty');
-        setIsProcessing(false);
-        alert('GROQ API key not loaded. Please ensure VITE_GROQ_API_KEY is configured.');
-        return;
-      }
-
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'llama-3.1-8b-instant',
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: text },
-          ],
-          response_format: { type: 'json_object' },
-        }),
+      const { content } = await callGroqChat({
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: text },
+        ],
+        responseFormat: { type: 'json_object' },
       });
-
-      if (!response.ok) throw new Error('Groq API Error');
-      const data = await response.json();
-      const parsedData = JSON.parse(data.choices[0].message.content);
+      const parsedData = JSON.parse(content);
 
       // fallback coords if not provided by LLM
       parsedData.lat = parsedData.lat || currentLat + (Math.random() - 0.5) * 0.05;
